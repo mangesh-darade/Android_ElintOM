@@ -251,4 +251,48 @@ class K8PrintRulesTest {
         assertEquals(21, K8BillLayout.paperPxToDots(10f))
         assertEquals(4, K8BillLayout.paperPxToDots(2f))
     }
+
+    @Test
+    fun registerModalsAreReportsButBillsAreNot() {
+        val todaySale = """<div id="receiptData"><div class="modal-dialog"><div class="modal-content">
+            <div class="modal-body"><table width="100%" class="stable"><tr><td><h4>Cash:</h4></td></tr></table></div></div></div></div>"""
+        assertTrue(K8BillLayout.isModalReport(todaySale))
+        assertFalse(K8BillLayout.isModalReport("""<div id="receiptData"><table class="table table-striped"></table></div>"""))
+        assertFalse(K8BillLayout.isModalReport("""<div class="modal-content"><table class="table"></table></div>"""))
+    }
+
+    @Test
+    fun viewPaymentsModalIsAWrappedModalNotAStableReport() {
+        val viewPayments = """<div class="elint-modal-print"><div class="modal-content"><div class="modal-body">
+            <table class="table"><thead><tr><th>Date</th></tr></thead><tbody><tr><td data-label="Date">x</td></tr></tbody></table></div></div></div>"""
+        assertTrue(K8BillLayout.isWrappedModal(viewPayments))
+        assertFalse(K8BillLayout.isModalReport(viewPayments))
+        assertFalse(K8BillLayout.isWrappedModal("""<div id="receiptData"><table class="table"></table></div>"""))
+    }
+
+    @Test
+    fun omnichannelKotIsDetectedByItsPrintArea() {
+        assertTrue(K8BillLayout.isOmnichannelKot("""<div class="container  " id="printableArea"><h3>x</h3></div>"""))
+        assertFalse(K8BillLayout.isOmnichannelKot("""<div id="receiptData"><table class="table"></table></div>"""))
+    }
+
+    @Test
+    fun saleViewModalIsRecognisedAndItsCssIsInserted() {
+        val sale = """<html><head></head><body><div class="elint-modal-print"><div class="modal-content"><div class="modal-body">
+            <table class="table print-table order-table"><thead><tr><th>No</th></tr></thead>
+            <tbody><tr><td data-label="No">1</td></tr></tbody></table></div></div></div></body></html>"""
+        assertTrue(K8BillLayout.isSaleViewModal(sale))
+        assertFalse(K8BillLayout.isSaleViewModal("""<div class="elint-modal-print"><table class="table"></table></div>"""))
+        // The generated CSS contains backslashes ("\00a0") and must be inserted literally.
+        val out = K8BillBitmap.tightenViewport(sale, 384)
+        assertTrue(out.contains("""content: " x\00a0";"""))
+    }
+
+    @Test
+    fun paidByStripKeepsItsCellsWhole() {
+        val receipt = """<html><head></head><body><div id="receiptData"><table class="table"><tbody><tr>
+            <td style="white-space:nowrap;">paid by: Cash</td><td style="width:100%;"></td></tr></tbody></table></div></body></html>"""
+        val css = K8BillBitmap.tightenViewport(receipt, 384)
+        assertTrue(css.contains("""table.table:not(:has(thead)):has(td[style*="nowrap"]) td"""))
+    }
 }

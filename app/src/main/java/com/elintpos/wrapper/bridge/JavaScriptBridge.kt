@@ -643,7 +643,35 @@ class JavaScriptBridge(
      * @return JSON string with success status
      */
     @JavascriptInterface
-    fun showNativePrintDialog(): String {
+    fun showNativePrintDialog(): String = showNativePrintDialogInternal(null)
+
+    /**
+     * Same as [showNativePrintDialog] but the page hands over the HTML to print
+     * (captured when it called window.print()).
+     */
+    @JavascriptInterface
+    fun showNativePrintDialogHtml(html: String?): String = showNativePrintDialogInternal(html)
+
+    /** Sends extracted page HTML to the configured printer (no dialog). */
+    private fun printExtractedHtml(html: String) {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            val result = if (html.isNotBlank() && (html.contains("<table", ignoreCase = true) || html.contains("<div", ignoreCase = true))) {
+                unifiedPrinterHandler.printHtmlInvoice(html, "auto")
+            } else {
+                val plain = webView.title ?: "Receipt"
+                unifiedPrinterHandler.print(plain, "auto")
+            }
+            activity.runOnUiThread {
+                if (result.success) {
+                    Toast.makeText(activity, "Print sent successfully", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(activity, "Print failed: ${result.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun showNativePrintDialogInternal(capturedHtml: String?): String {
         return try {
             if (!claimInvoicePrint()) {
                 AppLogger.d("Debounced duplicate showNativePrintDialog within window", TAG)
@@ -694,57 +722,26 @@ class JavaScriptBridge(
                 // Checkbox is UNCHECKED → Direct print using configured printer SDK (no dialog)
                 AppLogger.d("Direct print (no dialog) - extracting HTML content", TAG)
                 
-                // Extract clean HTML content and print directly as raster bitmap
-                activity.runOnUiThread {
-                    webView.evaluateJavascript("""
-                        (function() {
+                // Extract clean HTML content and print directly as raster bitmap.
+                // When the page passed its HTML at print() time use that; reading the page
+                // now could see a screen the page has already restored.
+                if (!capturedHtml.isNullOrBlank()) {
+                    printExtractedHtml(capturedHtml)
+                } else {
+                    activity.runOnUiThread {
+                        webView.evaluateJavascript("(" + PrintHtmlExtractor.FUNCTION + ")()") { jsonContent ->
                             try {
-                                if (typeof window.elintposInvoiceHtml === 'function') {
-                                    var customHtml = window.elintposInvoiceHtml();
-                                    if (customHtml && customHtml.trim().length > 0) {
-                                        return customHtml;
+                                val html = if (jsonContent != null && jsonContent != "null" && jsonContent.isNotBlank()) {
+                                    try {
+                                        JSONObject("{\"html\":$jsonContent}").getString("html")
+                                    } catch (_: Exception) {
+                                        jsonContent.removeSurrounding("\"").replace("\\n", "\n").replace("\\\"", "\"").replace("\\r", "\r")
                                     }
-                                }
-                                var receipt = document.getElementById('receiptData') || document.getElementById('receipt-data') || document.getElementById('wrapper') || document.body;
-                                var clone = receipt.cloneNode(true);
-                                var noPrints = clone.querySelectorAll('.no-print, .alert, button, .btn, #buttons');
-                                for (var i = 0; i < noPrints.length; i++) {
-                                    noPrints[i].parentNode.removeChild(noPrints[i]);
-                                }
-                                var headContent = document.head ? document.head.innerHTML : '';
-                                var fullHtml = '<!DOCTYPE html><html><head>' + headContent + '</head><body>' + clone.outerHTML + '</body></html>';
-                                return fullHtml;
-                            } catch (e) {
-                                return '';
+                                } else ""
+                                printExtractedHtml(html)
+                            } catch (e: Exception) {
+                                AppLogger.e("Error processing page content for direct print", e, TAG)
                             }
-                        })();
-                    """.trimIndent()) { jsonContent ->
-                        try {
-                            val html = if (jsonContent != null && jsonContent != "null" && jsonContent.isNotBlank()) {
-                                try {
-                                    JSONObject("{\"html\":$jsonContent}").getString("html")
-                                } catch (_: Exception) {
-                                    jsonContent.removeSurrounding("\"").replace("\\n", "\n").replace("\\\"", "\"").replace("\\r", "\r")
-                                }
-                            } else ""
-                            
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                                val result = if (html.isNotBlank() && (html.contains("<table", ignoreCase = true) || html.contains("<div", ignoreCase = true))) {
-                                    unifiedPrinterHandler.printHtmlInvoice(html, "auto")
-                                } else {
-                                    val plain = webView.title ?: "Receipt"
-                                    unifiedPrinterHandler.print(plain, "auto")
-                                }
-                                activity.runOnUiThread {
-                                    if (result.success) {
-                                        Toast.makeText(activity, "Print sent successfully", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(activity, "Print failed: ${result.message}", Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            }
-                        } catch (e: Exception) {
-                            AppLogger.e("Error processing page content for direct print", e, TAG)
                         }
                     }
                 }

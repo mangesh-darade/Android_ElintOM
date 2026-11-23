@@ -70,6 +70,28 @@ object K8BillLayout {
      */
     fun paperPxToDots(cssPx: Float): Int = (cssPx * 203f / 96f).roundToInt()
 
+    /**
+     * A POS report shown in a bootstrap modal (Today's Sale, Close Register,
+     * Register Details, ...): the print takes the modal's #receiptData.
+     */
+    fun isModalReport(html: String): Boolean =
+        html.contains("modal-content", ignoreCase = true) &&
+            Regex("""class=["'][^"']*\bstable\b""", RegexOption.IGNORE_CASE).containsMatchIn(html)
+
+    /** The sale / order view modal: its items table is `print-table order-table`. */
+    fun isSaleViewModal(html: String): Boolean =
+        Regex("""class=["'][^"']*\bprint-table\b""", RegexOption.IGNORE_CASE).containsMatchIn(html) &&
+            html.contains("order-table", ignoreCase = true)
+
+    /** Omnichannel "KOT Details": its print area is #printableArea (see ooPrintDiv). */
+    fun isOmnichannelKot(html: String): Boolean =
+        html.contains("id=\"printableArea\"", ignoreCase = true) ||
+            html.contains("id='printableArea'", ignoreCase = true)
+
+    /** A modal without #receiptData, printed by its own Print button; the bridge wraps it. */
+    fun isWrappedModal(html: String): Boolean =
+        html.contains("class=\"elint-modal-print\"", ignoreCase = true)
+
     /** The web KOT puts " • " before each item name; the paper ticket has no bullet. */
     fun stripKotBullets(html: String): String =
         html.replace(

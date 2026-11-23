@@ -686,7 +686,7 @@ object K8BillBitmap {
         return null
     }
 
-    private fun tightenViewport(html: String, width: Int): String {
+    internal fun tightenViewport(html: String, width: Int): String {
         val fontPt = Regex("""name=["']elint-font-pt["'][^>]*content=["'](\d+)["']""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.toIntOrNull()
             ?: Regex("""font-size\s*:\s*(\d+)pt""", RegexOption.IGNORE_CASE)
@@ -747,6 +747,318 @@ object K8BillBitmap {
             }
         """
         val isKot = K8BillLayout.isKitchenTicket(html)
+        // POS modal reports (Today's Sale, Close Register, Register Details):
+        // the web puts each label in an <h4> (big default margins once bootstrap
+        // is gone) and the value in a plain <span>, so rows spread out and the
+        // values float above their labels. Two even columns, label left, amount right.
+        val reportTitle = K8BillLayout.paperPxToDots(13f)
+        val reportText = K8BillLayout.paperPxToDots(12f)
+        val reportSmall = K8BillLayout.paperPxToDots(10f)
+        val reportSide = K8BillLayout.paperPxToDots(2f)
+        val isStableReport = !isKot && K8BillLayout.isModalReport(html)
+        // Any other modal printed from its own Print button (View Payments, ...):
+        // the print bridge wraps its .modal-content in .elint-modal-print.
+        // Sale / order view modal (From, Billing, items, totals, Tax Summary): it is
+        // a receipt, not a list, so it gets its own layout instead of the stacked rows.
+        val isSaleModal = !isKot && !isStableReport && K8BillLayout.isWrappedModal(html) &&
+            K8BillLayout.isSaleViewModal(html)
+        val isModalTable = !isKot && !isStableReport && !isSaleModal && K8BillLayout.isWrappedModal(html)
+        val isReport = isStableReport || isModalTable || isSaleModal
+        val saleModalCss = if (isSaleModal) """
+            .modal-body > .text-center img, img[src$="/logos/"], .order-table img, .order-table .img-rounded {
+                display: none !important;
+            }
+            .modal-title, .modal-header { display: none !important; }
+            .modal-body, .modal-body p, .modal-body address, .modal-body div, .modal-body strong,
+            .modal-body b, .modal-body h4, .modal-body h5, .modal-body span {
+                font-size: ${reportText}px !important;
+                line-height: 1.3 !important;
+                font-style: normal !important;
+            }
+            .modal-body .well, .well.well-sm {
+                background: #ffffff !important;
+                border: none !important;
+                border-bottom: 2px solid #000000 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                padding: 0 0 0.25em !important;
+                margin: 0 0 0.25em !important;
+            }
+            .modal-body .row, .modal-body [class*="col-"] {
+                display: block !important;
+                float: none !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .modal-body .row > .clearfix { display: none !important; }
+            .modal-body address { margin: 0 0 0.3em !important; }
+            .modal-body h2 {
+                margin: 0 !important;
+                font-size: ${reportTitle}px !important;
+                font-weight: 700 !important;
+                line-height: 1.3 !important;
+            }
+            .modal-body h4 {
+                margin: 0.1em 0 !important;
+                text-align: center !important;
+                font-weight: 700 !important;
+            }
+            .modal-body .table-responsive { overflow: visible !important; border: none !important; }
+            /* Items: line 1 = name, line 2 = "qty x price" left, subtotal right. */
+            .order-table, .order-table tbody, .order-table tfoot { display: block !important; width: 100% !important; border: none !important; }
+            .order-table thead { display: none !important; }
+            .order-table tbody tr {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                align-items: baseline !important;
+                width: 100% !important;
+                padding: 0.15em 0 !important;
+                border-bottom: 1px dashed #000000 !important;
+            }
+            .order-table tbody td {
+                display: block !important;
+                width: auto !important;
+                padding: 0 !important;
+                border: none !important;
+                background: #ffffff !important;
+                text-align: left !important;
+                font-size: ${reportSmall}px !important;
+                white-space: normal !important;
+                overflow-wrap: anywhere !important;
+            }
+            .order-table tbody td[data-label="No"], .order-table tbody td[data-label="Net Price"],
+            .order-table tbody td:empty { display: none !important; }
+            .order-table tbody td[data-label^="Product"] {
+                order: 1 !important;
+                flex: 0 0 100% !important;
+                font-size: ${reportText}px !important;
+                font-weight: 700 !important;
+            }
+            .order-table tbody td[data-label="Quantity"] { order: 2 !important; }
+            .order-table tbody td[data-label="Quantity"]::after { content: " x\00a0"; }
+            .order-table tbody td[data-label="Unit Price"] { order: 3 !important; }
+            .order-table tbody td[data-label="Subtotal"] {
+                order: 4 !important;
+                margin-left: auto !important;
+                font-weight: 700 !important;
+                text-align: right !important;
+            }
+            /* Totals: "Total (AUD) ..... $15.00" */
+            .order-table tfoot tr {
+                display: flex !important;
+                width: 100% !important;
+                justify-content: space-between !important;
+                align-items: baseline !important;
+            }
+            .order-table tfoot td, .order-table tfoot th {
+                display: block !important;
+                width: auto !important;
+                padding: 0.05em 0 !important;
+                border: none !important;
+                background: #ffffff !important;
+                font-size: ${reportText}px !important;
+                text-align: left !important;
+            }
+            .order-table tfoot td:last-child, .order-table tfoot th:last-child {
+                text-align: right !important;
+                white-space: nowrap !important;
+            }
+            .tax_summary_head { font-size: ${reportText}px !important; margin: 0.3em 0 0.1em !important; }
+            .tax_summary_tbl th, .tax_summary_tbl td { font-size: ${reportSmall}px !important; }
+            .modal-body .buttons, .modal-body .btn-group, .modal-body .close { display: none !important; }
+        """ else ""
+        // Omnichannel KOT (ooPrintDiv -> #printableArea): same compact ticket as the POS KOT.
+        val isOmniKot = !isKot && !isReport && K8BillLayout.isOmnichannelKot(html)
+        val omniKotCss = if (isOmniKot) """
+            html body {
+                padding: 0 ${K8BillLayout.paperPxToDots(2f)}px ${K8BillLayout.paperPxToDots(20f)}px !important;
+                box-sizing: border-box !important;
+            }
+            #printableArea, #printableArea.container {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #printableArea h3, #printableArea h4, #printableArea h5 {
+                margin: 0 !important;
+                padding: 0 !important;
+                text-align: center !important;
+                font-size: ${K8BillLayout.paperPxToDots(12f)}px !important;
+                font-weight: 400 !important;
+                line-height: 1.3 !important;
+            }
+            #printableArea h3 {
+                font-size: ${K8BillLayout.paperPxToDots(13f)}px !important;
+                font-weight: 700 !important;
+            }
+            #printableArea h3 strong, #printableArea h3 b { font-weight: 700 !important; }
+            #printableArea h4:empty, #printableArea h5:empty { display: none !important; }
+            #printableArea table.table {
+                width: 100% !important;
+                table-layout: auto !important;
+                border-collapse: collapse !important;
+                margin: 0.2em 0 0 !important;
+            }
+            #printableArea table.table th, #printableArea table.table td {
+                width: auto !important;
+                padding: 0.1em 0.15em !important;
+                font-size: ${K8BillLayout.paperPxToDots(10f)}px !important;
+                line-height: 1.3 !important;
+                text-align: left !important;
+                vertical-align: top !important;
+                border: none !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                white-space: normal !important;
+            }
+            #printableArea table.table thead th {
+                font-size: ${K8BillLayout.paperPxToDots(12f)}px !important;
+                font-weight: 700 !important;
+                border-bottom: 2px solid #000000 !important;
+            }
+            #printableArea table.table tr > :last-child {
+                text-align: right !important;
+                white-space: nowrap !important;
+            }
+        """ else ""
+        // The paper stops at "Deposit Received / Paid By": nothing after the
+        // payment table (Close Register's Opened Bills list, cash inputs, note).
+        val stableTailCss = if (isStableReport) """
+            table.stable ~ *, .modal-body hr, .modal-body h3, .modal-body table.table {
+                display: none !important;
+            }
+        """ else ""
+        // A list table in a modal (View Payments, ...): too many columns for a
+        // roll, so each row prints as "Label   value" lines (label from the
+        // column header, tagged by the print bridge), rows split by a dashed rule.
+        val modalTableCss = if (isModalTable) """
+            .table-responsive { overflow: visible !important; border: none !important; }
+            .elint-modal-print table.table, .elint-modal-print table.table tbody,
+            .elint-modal-print table.table tr, .elint-modal-print table.table td {
+                display: block !important;
+                width: 100% !important;
+                border: none !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .elint-modal-print table.table { margin: 0.2em 0 0 !important; table-layout: auto !important; }
+            .elint-modal-print table.table thead { display: none !important; }
+            .elint-modal-print table.table tbody tr {
+                padding: 0.25em 0 !important;
+                border-bottom: 1px dashed #000000 !important;
+            }
+            .elint-modal-print table.table tbody tr:last-child { border-bottom: 2px solid #000000 !important; }
+            .elint-modal-print table.table:not(.tax-summary-table) tbody td,
+            .elint-modal-print table.table:not(.tax-summary-table) tbody td:first-child {
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: baseline !important;
+                padding: 0.05em 0 !important;
+                font-size: ${reportText}px !important;
+                line-height: 1.3 !important;
+                text-align: right !important;
+                white-space: normal !important;
+                word-break: normal !important;
+                overflow-wrap: anywhere !important;
+            }
+            .elint-modal-print table.table td::before {
+                content: attr(data-label);
+                flex: none !important;
+                margin-right: 0.6em !important;
+                font-weight: 700 !important;
+                text-align: left !important;
+            }
+            /* Same specificity as the flex rule above plus one, so empty and icon-only cells really hide. */
+            .elint-modal-print table.table:not(.tax-summary-table) tbody td:not([data-label]),
+            .elint-modal-print table.table:not(.tax-summary-table) tbody td:empty,
+            .elint-modal-print table.table:not(.tax-summary-table) tbody td:has(i[class*="fa-"]) {
+                display: none !important;
+            }
+            .modal-body .fa, .modal-body i[class*="fa-"] { display: none !important; }
+        """ else ""
+        val reportCss = if (isReport) """
+            html body {
+                padding: 0 ${reportSide}px ${K8BillLayout.paperPxToDots(20f)}px !important;
+                box-sizing: border-box !important;
+            }
+            .modal-dialog, .modal-content, .modal-body, .modal-header, form {
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+                background: #ffffff !important;
+                height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+            }
+            .modal-header {
+                padding: 0 0 0.3em !important;
+                border-bottom: 2px solid #000000 !important;
+                text-align: center !important;
+            }
+            .modal-header .close { display: none !important; }
+            .modal-title, .modal-header h4 {
+                margin: 0 !important;
+                font-size: ${reportTitle}px !important;
+                font-weight: 700 !important;
+                line-height: 1.3 !important;
+                text-align: center !important;
+            }
+            .modal-body { padding: 0.2em 0 0 !important; }
+            .modal-body h3, .modal-body h4, .modal-body h5 {
+                margin: 0 !important;
+                padding: 0 !important;
+                font-size: inherit !important;
+                line-height: inherit !important;
+                text-align: inherit !important;
+            }
+            /* Not !important: the web's inline style="font-weight:bold" (Total Paid etc.) still wins. */
+            .modal-body h4, .modal-body h5 { font-weight: 400; }
+            table.stable {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                margin: 0 !important;
+            }
+            table.stable th, table.stable td {
+                padding: 0.12em 0 !important;
+                font-size: ${reportText}px !important;
+                line-height: 1.3 !important;
+                vertical-align: middle !important;
+                border: none !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            table.stable th {
+                font-weight: 700 !important;
+                border-bottom: 2px solid #000000 !important;
+            }
+            table.stable tr > :first-child {
+                width: 60% !important;
+                text-align: left !important;
+            }
+            table.stable tr > :last-child {
+                width: 40% !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+            }
+            table.stable td span[style*="font-size"] {
+                display: block !important;
+                font-size: ${reportSmall}px !important;
+            }
+            $stableTailCss
+            $modalTableCss
+            $saleModalCss
+            .modal-content input:not([type="hidden"]), .modal-content select,
+            .modal-content textarea, .modal-content label, .modal-content .form-group,
+            .modal-footer {
+                display: none !important;
+            }
+        """ else ""
         // KOT: header centred, rule under the date, items at body size,
         // "Items" left and "Qty" right (the web page sets items to 11px).
         // Font and spacing follow the paper: body is ~22px on 58mm (384 dots)
@@ -1039,7 +1351,34 @@ object K8BillBitmap {
                 display: table !important;
                 clear: both !important;
             }
+            /* "paid by: Cash | Paid Amount | Balance" strip: a header-less table whose cells are
+               nowrap. The fixed 4-column bill layout squeezed each cell to a few dots and broke
+               the text into single letters; let the cells wrap as whole items instead. */
+            table.table:not(:has(thead)):has(td[style*="nowrap"]) {
+                display: block !important;
+                width: 100% !important;
+                margin: 0 0 0.3em !important;
+            }
+            table.table:not(:has(thead)):has(td[style*="nowrap"]) tbody { display: block !important; width: 100% !important; }
+            table.table:not(:has(thead)):has(td[style*="nowrap"]) tr {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                justify-content: space-between !important;
+                width: 100% !important;
+            }
+            table.table:not(:has(thead)):has(td[style*="nowrap"]) td {
+                display: block !important;
+                width: auto !important;
+                padding: 0 !important;
+                text-align: left !important;
+                white-space: nowrap !important;
+                overflow-wrap: normal !important;
+                word-break: normal !important;
+            }
+            table.table:not(:has(thead)):has(td[style*="nowrap"]) td:empty { display: none !important; }
             $kotCss
+            $reportCss
+            $omniKotCss
         </style>"""
         val source = if (isKot) K8BillLayout.stripKotBullets(html) else html
         val stripped = source
@@ -1054,7 +1393,8 @@ object K8BillBitmap {
             )
         val closeHead = Regex("""</head>""", RegexOption.IGNORE_CASE)
         if (closeHead.containsMatchIn(stripped)) {
-            return stripped.replace(closeHead, "$viewport\n$fit\n</head>")
+            // Lambda = literal replacement: the CSS has backslashes ("\00a0") and dollar signs.
+            return stripped.replace(closeHead) { "$viewport\n$fit\n</head>" }
         }
         return """
             <!DOCTYPE html>

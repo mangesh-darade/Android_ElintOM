@@ -35,6 +35,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.elintpos.wrapper.bridge.PrintHtmlExtractor
 import com.elintpos.wrapper.escpos.BluetoothEscPosPrinter
 import com.elintpos.wrapper.escpos.LanEscPosPrinter
 import com.elintpos.wrapper.escpos.ReceiptFormatter
@@ -68,10 +69,17 @@ class MainActivity : ComponentActivity() {
 				if (window.__elintPrintOverride) return;
 				window.__elintPrintOverride = true;
 				var originalPrint = window.print;
+				// Same extraction as the bridge direct print, but run now: some pages
+				// (Omnichannel ooPrintDiv) restore the whole screen right after print().
+				window.__elintExtractPrintHtml = ${PrintHtmlExtractor.FUNCTION};
 				window.print = function() {
 					if (typeof ElintPOSNative !== 'undefined' && typeof ElintPOSNative.showNativePrintDialog === 'function') {
 						try {
-							var result = ElintPOSNative.showNativePrintDialog();
+							var captured = "";
+							try { captured = window.__elintExtractPrintHtml() || ""; } catch (e1) {}
+							var result = (captured && typeof ElintPOSNative.showNativePrintDialogHtml === "function")
+								? ElintPOSNative.showNativePrintDialogHtml(captured)
+								: ElintPOSNative.showNativePrintDialog();
 							var response = JSON.parse(result || '{}');
 							if (response.ok) {
 								// Auto print screens wait for afterprint to continue / reload.
