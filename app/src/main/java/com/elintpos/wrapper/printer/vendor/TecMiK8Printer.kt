@@ -157,12 +157,20 @@ class TecMiK8Printer(private val context: Context) {
         }.let { withCashDrawer(text, it) }
     }
 
-    /** [topGapApplied] is true when the bitmap already carries the top gap (HTML invoices). */
-    fun printBitmap(bitmap: Bitmap, cutMode: String = "full_cut", topGapApplied: Boolean = false): Result {
+    /**
+     * [topGapApplied] is true when the bitmap already carries the top gap (HTML invoices).
+     * [bottomGapDots] overrides the Bottom gap setting. Null keeps the setting.
+     */
+    fun printBitmap(
+        bitmap: Bitmap,
+        cutMode: String = "full_cut",
+        topGapApplied: Boolean = false,
+        bottomGapDots: Int? = null
+    ): Result {
         val ready = connect()
         if (!ready.success) return ready
         return synchronized(LOCK) {
-            printBitmapLocked(bitmap, cutMode, topGapApplied)
+            printBitmapLocked(bitmap, cutMode, topGapApplied, bottomGapDots)
         }
     }
 
@@ -459,7 +467,12 @@ class TecMiK8Printer(private val context: Context) {
         return Result(true, message)
     }
 
-    private fun printBitmapLocked(bitmap: Bitmap, cutMode: String, topGapApplied: Boolean): Result {
+    private fun printBitmapLocked(
+        bitmap: Bitmap,
+        cutMode: String,
+        topGapApplied: Boolean,
+        bottomGapDots: Int? = null
+    ): Result {
         return try {
             val printer = PrinterAPI.getInstance()
             if (!topGapApplied) feedTopGap(printer)
@@ -478,7 +491,7 @@ class TecMiK8Printer(private val context: Context) {
                 }
                 if (aligned !== bitmap && !aligned.isRecycled) aligned.recycle()
             }
-            finishJob(printer, cutMode)
+            finishJob(printer, cutMode, bottomGapDots)
             Result(true, "Bitmap printed via TecMI K8")
         } catch (e: Throwable) {
             Log.e(TAG, "printBitmap failed", e)
@@ -514,8 +527,8 @@ class TecMiK8Printer(private val context: Context) {
         if (dots > 0) printer.printAndFeedPaper(dots.coerceAtMost(255))
     }
 
-    private fun finishJob(printer: PrinterAPI, cutMode: String) {
-        val feed = PreferencesManager(context).printBottomGapDots
+    private fun finishJob(printer: PrinterAPI, cutMode: String, bottomGapDots: Int? = null) {
+        val feed = (bottomGapDots ?: PreferencesManager(context).printBottomGapDots).coerceAtLeast(0)
         when (cutMode.lowercase()) {
             // SDK signature is cutPaper(mode, feed): mode 0 = full, 1 = partial
             "partial_cut", "partial" -> {

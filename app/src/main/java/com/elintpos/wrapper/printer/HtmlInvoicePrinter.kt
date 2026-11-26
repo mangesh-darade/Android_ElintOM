@@ -142,16 +142,19 @@ class HtmlInvoicePrinter(private val context: Context) {
             return UnifiedPrinterHandler.PrintResult(false, "Invoice view failed: ${e.message}")
         }
         val bitmap = fitToPaper(rendered, paper)
+        val omniKot = K8BillLayout.isOmnichannelKot(htmlContent)
         return try {
             if (profile.type == PrinterConfigManager.TYPE_TECMI_K8) {
                 val printer = TecMiK8Printer(context)
                 val cutMode = profile.advancedSettings["cutMode"]?.toString()?.takeIf { it.isNotBlank() }
                     ?: com.elintpos.wrapper.utils.PreferencesManager(context).printCutMode
-                val printed = printer.printBitmap(bitmap, cutMode, topGapApplied = true)
+                // Omnichannel KOT: no extra feed before the cut. Other bills keep the Bottom gap setting.
+                val bottomGap = if (omniKot) 0 else null
+                val printed = printer.printBitmap(bitmap, cutMode, topGapApplied = true, bottomGapDots = bottomGap)
                 UnifiedPrinterHandler.PrintResult(printed.success, printed.message)
             } else {
                 // KOT: no extra feed after the ticket, only the feed to the cutter.
-                val feedLines = if (K8BillLayout.isKitchenTicket(htmlContent)) 0 else 3
+                val feedLines = if (K8BillLayout.isKitchenTicket(htmlContent) || omniKot) 0 else 3
                 unifiedPrinterHandler.printRasterBitmap(bitmap, preferType, feedLines)
             }
         } finally {

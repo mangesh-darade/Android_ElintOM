@@ -400,7 +400,12 @@ object K8BillBitmap {
         val width = widthPx.coerceAtLeast(8)
         val document = tightenViewport(html, width)
         // KOT: no blank above the ticket (the Top gap setting is not used), a little below it.
-        val pad = if (K8BillLayout.isKitchenTicket(html)) 0 else -1
+        // Omnichannel KOT (pad 2): crop to the ink. No top gap and almost no bottom gap.
+        val pad = when {
+            K8BillLayout.isKitchenTicket(html) -> 0
+            K8BillLayout.isOmnichannelKot(html) -> 2
+            else -> -1
+        }
         val latch = CountDownLatch(1)
         val bitmapRef = AtomicReference<Bitmap>()
         val errorRef = AtomicReference<Throwable>()
@@ -494,10 +499,12 @@ object K8BillBitmap {
         return bitmapRef.get() ?: throw IllegalStateException("K8 bill render produced no bitmap")
     }
 
-    private fun cropBlank(source: Bitmap, topPad: Int, bottomPad: Int): Bitmap {
+    private fun cropBlank(source: Bitmap, topPad: Int, bottomPad: Int, insetX: Int = 0): Bitmap {
+        val x0 = insetX.coerceIn(0, source.width / 4)
+        val x1 = source.width - x0
         fun rowHasInk(y: Int): Boolean {
-            var x = 0
-            while (x < source.width) {
+            var x = x0
+            while (x < x1) {
                 val pixel = source.getPixel(x, y)
                 if (Color.red(pixel) < 245 || Color.green(pixel) < 245 || Color.blue(pixel) < 245) return true
                 x += 4
@@ -625,9 +632,17 @@ object K8BillBitmap {
             canvas.drawColor(Color.WHITE)
             webView.draw(canvas)
             val gaps = PreferencesManager(webView.context)
-            val topPad = if (pad >= 0) pad else gaps.printTopGapDots
-            val bottomPad = if (pad >= 0) K8BillLayout.paperPxToDots(16f) else 6
-            val bitmap = cropBlank(raw, topPad, bottomPad)
+            // pad 2 = omnichannel KOT: flush to the text. Other tickets stay as they were.
+            val topPad = when (pad) {
+                -1 -> gaps.printTopGapDots
+                else -> 0
+            }
+            val bottomPad = when (pad) {
+                -1 -> 6
+                2 -> 2
+                else -> K8BillLayout.paperPxToDots(16f)
+            }
+            val bitmap = cropBlank(raw, topPad, bottomPad, if (pad == 2) 12 else 0)
             if (bitmap !== raw && !raw.isRecycled) raw.recycle()
             if (!hasInk(bitmap)) {
                 bitmap.recycle()
@@ -871,9 +886,11 @@ object K8BillBitmap {
         // Omnichannel KOT (ooPrintDiv -> #printableArea): same compact ticket as the POS KOT.
         val isOmniKot = !isKot && !isReport && K8BillLayout.isOmnichannelKot(html)
         val omniKotCss = if (isOmniKot) """
-            html body {
-                padding: 0 ${K8BillLayout.paperPxToDots(2f)}px ${K8BillLayout.paperPxToDots(20f)}px !important;
-                box-sizing: border-box !important;
+            html, body, #wrapper, #printableArea {
+                margin: 0 !important;
+                padding: 0 !important;
+                height: auto !important;
+                min-height: 0 !important;
             }
             #printableArea, #printableArea.container {
                 width: 100% !important;
