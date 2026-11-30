@@ -48,6 +48,10 @@ function() {
                                     if (!receipt) {
                                         receipt = modal.querySelector('.modal-content') || modal;
                                         wrapModal = true;
+                                    } else if (receipt.querySelector('table thead th') && !receipt.querySelector('#order-table, .order-table, .print-table, table.stable')) {
+                                        // Eshop View Payments sits inside #receiptData. Five columns
+                                        // on a roll split the last words. Print it as label/value lines.
+                                        wrapModal = true;
                                     }
                                 }
                                 receipt = receipt || document.getElementById('receiptData') || document.getElementById('receipt-data') || document.getElementById('wrapper') || document.body;
