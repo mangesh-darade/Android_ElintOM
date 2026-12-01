@@ -59,6 +59,7 @@ class PrinterSetupActivity : ComponentActivity() {
     private lateinit var continueButton: Button
     private lateinit var skipButton: Button
     private lateinit var testPrintButton: Button
+    private lateinit var changeStoreButton: Button
     private lateinit var refreshButton: Button
     private lateinit var statusText: TextView
     // Advanced Options Checkboxes
@@ -153,6 +154,7 @@ class PrinterSetupActivity : ComponentActivity() {
         continueButton = findViewById(R.id.continueButton)
         skipButton = findViewById(R.id.skipButton)
         testPrintButton = findViewById(R.id.testPrintButton)
+        changeStoreButton = findViewById(R.id.changeStoreButton)
         refreshButton = findViewById(R.id.refreshButton)
         statusText = findViewById(R.id.statusText)
         enabledPrinterDialogCheckBox = findViewById(R.id.enabledPrinterDialogCheckBox)
@@ -590,6 +592,12 @@ class PrinterSetupActivity : ComponentActivity() {
 
         refreshButton.setOnClickListener {
             discoverPrinters()
+        }
+
+        changeStoreButton.setOnClickListener {
+            val intent = Intent(this, MerchantCodeSetupActivity::class.java)
+            intent.putExtra(MerchantCodeSetupActivity.EXTRA_REPAIR, true)
+            startActivity(intent)
         }
     }
 

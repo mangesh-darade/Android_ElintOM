@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.elintpos.wrapper.BuildConfig
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -697,14 +698,16 @@ class MainActivity : ComponentActivity() {
                         null
                     }
 
-                    Log.d(TAG, "SSL Error - Host: $host, Base domain: $baseDomain")
-                    
-                    // Allow SSL errors for the base domain and its subdomains
-                    if (host != null && (host == baseDomain || host.endsWith(".$baseDomain"))) {
-                        Log.w(TAG, "Allowing SSL error for trusted domain: $host")
+                    // Release: never bypass TLS. Debug: allow only paired base domain (local certs).
+                    val sameStore = host != null && (
+                        host.equals(baseDomain, ignoreCase = true) ||
+                            host.endsWith(".$baseDomain", ignoreCase = true)
+                        )
+                    if (BuildConfig.DEBUG && sameStore) {
+                        Log.w(TAG, "DEBUG: allowing SSL error for paired domain: $host")
                         handler?.proceed()
                     } else {
-                        Log.e(TAG, "SSL error for untrusted domain: $host - connection cancelled")
+                        Log.e(TAG, "SSL error cancelled for: $host")
                         handler?.cancel()
                         this@MainActivity.runOnUiThread {
                             Toast.makeText(

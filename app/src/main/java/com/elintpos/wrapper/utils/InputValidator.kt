@@ -74,10 +74,11 @@ object InputValidator {
                     return ValidationResult.Error("Invalid URL: missing host")
                 }
                 
-                // Check for suspicious patterns
+                // Private / suspicious hosts: allow (local WAMP merchants) but debug-log only
                 if (containsSuspiciousPatterns(host)) {
-                    Log.w(TAG, "Suspicious URL pattern detected: $host")
-                    // Still allow, but log it
+                    if (com.elintpos.wrapper.BuildConfig.DEBUG) {
+                        Log.w(TAG, "LAN/suspicious URL host (allowed for local POS): $host")
+                    }
                 }
             }
             
