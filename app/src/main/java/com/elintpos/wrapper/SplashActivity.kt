@@ -62,17 +62,11 @@ class SplashActivity : ComponentActivity() {
     }
 
     private fun navigateToNextScreen() {
-        // Do NOT overwrite selected_domain — URL comes from Superadmin pairing (merchant code).
-        val intent = when {
-            !preferencesManager.hasMerchantConnection() -> {
-                Intent(this, MerchantCodeSetupActivity::class.java)
-            }
-            !preferencesManager.isPrinterConfigured -> {
-                Intent(this, PrinterSetupActivity::class.java)
-            }
-            else -> {
-                Intent(this, MainActivity::class.java)
-            }
+        // Merchant code → Superadmin URL → MainActivity (POS login). Printer is optional later.
+        val intent = if (!preferencesManager.hasMerchantConnection()) {
+            Intent(this, MerchantCodeSetupActivity::class.java)
+        } else {
+            Intent(this, MainActivity::class.java)
         }
         startActivity(intent)
         finish()

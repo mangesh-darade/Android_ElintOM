@@ -272,7 +272,7 @@ class PreferencesManager(private val context: Context) {
         val savedDomain = selectedDomain
         return if (!savedDomain.isNullOrBlank()) {
             if (savedDomain.startsWith("http://") || savedDomain.startsWith("https://")) {
-                savedDomain.trimEnd('/')
+                savedDomain.trimEnd('/') + "/"
             } else {
                 "https://${savedDomain.trimEnd('/')}/"
             }

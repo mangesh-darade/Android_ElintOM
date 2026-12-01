@@ -71,8 +71,10 @@
                     android:gravity="center_vertical"
                     android:hint="Android code (e.g. LH022)"
                     android:importantForAutofill="no"
+                    android:imeOptions="actionDone"
                     android:inputType="textCapCharacters|textNoSuggestions"
                     android:maxLines="1"
+                    android:singleLine="true"
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
                     android:textAllCaps="true"
@@ -172,7 +174,7 @@
                         android:layout_height="44dp"
                         android:layout_marginTop="4dp"
                         android:background="@drawable/bg_connect_field"
-                        android:hint="http://10.0.2.2/elintom_superadmin/"
+                        android:hint="https://superadmin.elintom.us/"
                         android:importantForAutofill="no"
                         android:inputType="textUri"
                         android:maxLines="1"
@@ -195,7 +197,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Emulator: 10.0.2.2 · Device: your PC LAN IP"
+                        android:text="Default: superadmin.elintom.us · Local: 10.0.2.2/elintom_superadmin/"
                         android:textColor="#9CA3AF"
                         android:textSize="11sp" />
                 </LinearLayout>

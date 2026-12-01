@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.ProgressBar
@@ -21,7 +22,7 @@ import kotlinx.coroutines.launch
 
 /**
  * First-run (or re-pair) screen: enter Superadmin merchant Android code,
- * resolve merchants.url, save, then continue to printer setup / MainActivity.
+ * resolve merchants.url from Superadmin, then open MainActivity (POS login).
  *
  * UI matches "Connect your shop" — Android code field forces ALL CAPS; CONNECT button all caps.
  */
@@ -107,6 +108,17 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         pairingHostEditText.addTextChangedListener(simpleWatcher {
             pairingHostErrorText.visibility = View.GONE
         })
+
+        // Keyboard Done / Enter → same as CONNECT (Superadmin URL → login)
+        merchantCodeEditText.imeOptions = EditorInfo.IME_ACTION_DONE
+        merchantCodeEditText.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                connectStore()
+                true
+            } else {
+                false
+            }
+        }
 
         connectButton.setOnClickListener { connectStore() }
     }
@@ -242,11 +254,9 @@ class MerchantCodeSetupActivity : ComponentActivity() {
     }
 
     private fun navigateNext() {
-        val intent = if (!prefs.isPrinterConfigured) {
-            Intent(this, PrinterSetupActivity::class.java)
-        } else {
-            Intent(this, MainActivity::class.java)
-        }
+        // After Superadmin returns merchants.url → open POS login in WebView immediately.
+        // Printer setup stays available later from settings / PrinterSetup.
+        val intent = Intent(this, MainActivity::class.java)
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         startActivity(intent)
         finish()

@@ -99,11 +99,14 @@ object AppConfig {
         const val DOMAIN_API_URL = "https://ElintOm.Elintpos.in/android_api/getUserDomain"
 
         /**
-         * Superadmin base URL used to resolve merchant pairing code → store URL.
-         * Emulator → host machine: 10.0.2.2. Physical device → PC LAN IP, e.g. http://192.168.1.10/elintom_superadmin/
-         * Override at runtime via PreferencesManager.pairingHostUrl.
+         * Production Superadmin — Android code → merchants.url (login page host).
+         * Local WAMP override: Advanced → http://10.0.2.2/elintom_superadmin/ (emulator)
+         * or http://&lt;PC-LAN-IP&gt;/elintom_superadmin/
          */
-        const val PAIRING_HOST_URL = "http://10.0.2.2/elintom_superadmin/"
+        const val SETUP_MASTER_URL = "https://superadmin.elintom.us/"
+
+        /** Default pairing host = production Superadmin */
+        const val PAIRING_HOST_URL = SETUP_MASTER_URL
 
         /** POS / Attendance kiosk pairing path (uses merchants.android_code) */
         const val PAIRING_ATTENDANCE_PATH = "attendance_api/setup"
@@ -113,9 +116,6 @@ object AppConfig {
 
         /** Default app type for this POS WebView wrapper */
         const val PAIRING_APP_TYPE = "attendance"
-
-        /** Merchant directory: resolves an Android code to the shop URL (POST attendance_api/setup) */
-        const val SETUP_MASTER_URL = "https://superadmin.elintom.us/"
 
 
         /** Default domain fallback (only if unpaired — prefer Superadmin URL) */
