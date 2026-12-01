@@ -45,7 +45,7 @@
 
 	<application
 		android:name=".ElintApp"
-		android:allowBackup="true"
+		android:allowBackup="false"
 		android:icon="@mipmap/ic_launcher"
 		android:label="ElintOM"
 		android:roundIcon="@mipmap/ic_launcher_round"
@@ -64,6 +64,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+		<activity
+			android:name=".MerchantCodeSetupActivity"
+			android:exported="false"
+			android:theme="@style/Theme.ElintPOS"
+			android:screenOrientation="portrait" />
 
 		<activity
 			android:name=".SetupActivity"

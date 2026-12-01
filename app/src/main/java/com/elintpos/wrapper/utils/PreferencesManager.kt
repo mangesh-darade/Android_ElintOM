@@ -27,6 +27,14 @@ class PreferencesManager(private val context: Context) {
         private const val KEY_SELECTED_DOMAIN_NAME = "selected_domain_name"
         private const val KEY_FOOTER_TEXT = "footer_text"
         private const val KEY_PRINTER_CONFIGURED = "printer_configured"
+
+        // Superadmin merchant pairing (android_code → merchants.url)
+        private const val KEY_ANDROID_CODE = "android_code"
+        private const val KEY_MERCHANT_CODE = "merchant_code"
+        private const val KEY_MERCHANT_NAME = "merchant_name"
+        private const val KEY_MERCHANT_PAIRED = "merchant_paired"
+        private const val KEY_PAIRING_HOST_URL = "pairing_host_url"
+        private const val KEY_PAIRING_APP_TYPE = "pairing_app_type"
         
         // Session preferences
         private const val KEY_IS_LOGGED_IN = "is_logged_in"
@@ -84,6 +92,93 @@ class PreferencesManager(private val context: Context) {
     var isPrinterConfigured: Boolean
         get() = prefs.getBoolean(KEY_PRINTER_CONFIGURED, false)
         set(value) = prefs.edit().putBoolean(KEY_PRINTER_CONFIGURED, value).apply()
+
+    /** Superadmin device pairing code (android_code / order_taking_code) */
+    var androidCode: String?
+        get() = prefs.getString(KEY_ANDROID_CODE, null)
+        set(value) = prefs.edit().putString(KEY_ANDROID_CODE, value).apply()
+
+    /** Merchant subdomain code returned by pairing API (merchants.code) */
+    var merchantCode: String?
+        get() = prefs.getString(KEY_MERCHANT_CODE, null)
+        set(value) = prefs.edit().putString(KEY_MERCHANT_CODE, value).apply()
+
+    /** Merchant display name from pairing API */
+    var merchantName: String?
+        get() = prefs.getString(KEY_MERCHANT_NAME, null)
+        set(value) = prefs.edit().putString(KEY_MERCHANT_NAME, value).apply()
+
+    var isMerchantPaired: Boolean
+        get() = prefs.getBoolean(KEY_MERCHANT_PAIRED, false)
+        set(value) = prefs.edit().putBoolean(KEY_MERCHANT_PAIRED, value).apply()
+
+    /** Superadmin base URL override; blank → AppConfig.Network.PAIRING_HOST_URL */
+    var pairingHostUrl: String?
+        get() = prefs.getString(KEY_PAIRING_HOST_URL, null)
+        set(value) = prefs.edit().putString(KEY_PAIRING_HOST_URL, value).apply()
+
+    var pairingAppType: String
+        get() = prefs.getString(KEY_PAIRING_APP_TYPE, com.elintpos.wrapper.config.AppConfig.Network.PAIRING_APP_TYPE)
+            ?: com.elintpos.wrapper.config.AppConfig.Network.PAIRING_APP_TYPE
+        set(value) = prefs.edit().putString(KEY_PAIRING_APP_TYPE, value).apply()
+
+    fun getPairingHostUrl(): String {
+        val saved = pairingHostUrl
+        return if (!saved.isNullOrBlank()) {
+            saved.trim().let { if (it.endsWith("/")) it else "$it/" }
+        } else {
+            com.elintpos.wrapper.config.AppConfig.Network.PAIRING_HOST_URL
+        }
+    }
+
+    /**
+     * Persist Superadmin pairing success: store URL used by WebView + codes.
+     */
+    fun saveMerchantPairing(
+        storeUrl: String,
+        androidCodeValue: String,
+        merchantCodeValue: String,
+        merchantNameValue: String,
+        appType: String = com.elintpos.wrapper.config.AppConfig.Network.PAIRING_APP_TYPE
+    ) {
+        val url = storeUrl.trim().let { if (it.endsWith("/")) it else "$it/" }
+        prefs.edit()
+            .putString(KEY_SELECTED_DOMAIN, url)
+            .putString(KEY_SELECTED_DOMAIN_NAME, merchantNameValue)
+            .putString(KEY_APP_URL, url)
+            .putString(KEY_ANDROID_CODE, androidCodeValue.trim())
+            .putString(KEY_MERCHANT_CODE, merchantCodeValue.trim())
+            .putString(KEY_MERCHANT_NAME, merchantNameValue.trim())
+            .putString(KEY_PAIRING_APP_TYPE, appType)
+            .putBoolean(KEY_MERCHANT_PAIRED, true)
+            .putBoolean(KEY_SETUP_COMPLETED, true)
+            .apply()
+    }
+
+    /**
+     * True only after real Superadmin pairing (android_code + store URL).
+     * Legacy hardcoded selected_domain alone does NOT count — forces re-pair.
+     */
+    fun hasMerchantConnection(): Boolean {
+        val domain = selectedDomain
+        val code = androidCode
+        if (domain.isNullOrBlank() || code.isNullOrBlank()) return false
+        return domain.startsWith("http://") || domain.startsWith("https://")
+    }
+
+    /** Clear store pairing so Splash shows MerchantCodeSetup again. */
+    fun clearMerchantPairing() {
+        prefs.edit()
+            .remove(KEY_SELECTED_DOMAIN)
+            .remove(KEY_SELECTED_DOMAIN_NAME)
+            .remove(KEY_APP_URL)
+            .remove(KEY_ANDROID_CODE)
+            .remove(KEY_MERCHANT_CODE)
+            .remove(KEY_MERCHANT_NAME)
+            .putBoolean(KEY_MERCHANT_PAIRED, false)
+            .putBoolean(KEY_SETUP_COMPLETED, false)
+            .apply()
+    }
     
     // Session preferences
     var isLoggedIn: Boolean
@@ -129,9 +224,12 @@ class PreferencesManager(private val context: Context) {
         get() = prefs.getFloat(KEY_SETTINGS_BUTTON_Y, -1f)
         set(value) = prefs.edit().putFloat(KEY_SETTINGS_BUTTON_Y, value).apply()
     
+    /** Empty until set — do not ship a default guessable PIN. */
     var adminPin: String
-        get() = prefs.getString(KEY_ADMIN_PIN, "1234") ?: "1234"
+        get() = prefs.getString(KEY_ADMIN_PIN, "") ?: ""
         set(value) = prefs.edit().putString(KEY_ADMIN_PIN, value).apply()
+
+    fun hasAdminPin(): Boolean = adminPin.isNotBlank()
 
     var printTopGapDots: Int
         get() = prefs.getInt(KEY_PRINT_TOP_GAP, DEFAULT_PRINT_TOP_GAP).coerceIn(0, MAX_PRINT_TOP_GAP)

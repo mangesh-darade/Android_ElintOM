@@ -140,7 +140,11 @@ class WebViewManager(
                 }
                 
                 // If URL is from same domain or trusted, load in WebView
-                if (urlDomain == null || urlDomain.contains(baseDomain) || isTrustedDomain(urlDomain)) {
+                if (urlDomain == null ||
+                    urlDomain.equals(baseDomain, ignoreCase = true) ||
+                    urlDomain.endsWith(".$baseDomain", ignoreCase = true) ||
+                    isTrustedDomain(urlDomain)
+                ) {
                     return false // Let WebView handle it
                 }
                 
@@ -191,10 +195,13 @@ class WebViewManager(
                 handler: SslErrorHandler?,
                 error: android.net.http.SslError?
             ) {
-                // In production, you might want to be more strict
-                // For now, allow SSL errors (useful for development)
                 AppLogger.w("SSL error: ${error?.toString()}", TAG)
-                handler?.proceed()
+                // Release: never bypass TLS (MITM risk). Debug builds only for local certs.
+                if (com.elintpos.wrapper.BuildConfig.DEBUG) {
+                    handler?.proceed()
+                } else {
+                    handler?.cancel()
+                }
             }
         }
     }
@@ -303,12 +310,37 @@ class WebViewManager(
                 origin: String?,
                 callback: GeolocationPermissions.Callback?
             ) {
-                // Auto-grant geolocation for this session
-                callback?.invoke(origin, true, false)
+                val baseDomain = preferencesManager.getBaseDomain()
+                val originHost = try {
+                    Uri.parse(origin).host
+                } catch (_: Exception) {
+                    null
+                }
+                val allowed = originHost != null && (
+                    originHost.equals(baseDomain, ignoreCase = true) ||
+                        originHost.endsWith(".$baseDomain", ignoreCase = true) ||
+                        isTrustedDomain(originHost)
+                    )
+                callback?.invoke(origin, allowed, false)
             }
             
             override fun onPermissionRequest(request: PermissionRequest?) {
-                request?.grant(request.resources)
+                val baseDomain = preferencesManager.getBaseDomain()
+                val originHost = try {
+                    Uri.parse(request?.origin?.toString()).host
+                } catch (_: Exception) {
+                    null
+                }
+                val allowed = originHost != null && (
+                    originHost.equals(baseDomain, ignoreCase = true) ||
+                        originHost.endsWith(".$baseDomain", ignoreCase = true) ||
+                        isTrustedDomain(originHost)
+                    )
+                if (allowed) {
+                    request?.grant(request.resources)
+                } else {
+                    request?.deny()
+                }
             }
             
             override fun onShowFileChooser(
@@ -511,9 +543,11 @@ class WebViewManager(
             "elintpos.in",
             "google.com",
             "github.com"
-            // Add more trusted domains as needed
         )
-        return trustedDomains.any { domain.contains(it, ignoreCase = true) }
+        val d = domain.lowercase()
+        return trustedDomains.any { trusted ->
+            d == trusted || d.endsWith(".$trusted")
+        }
     }
 }
 

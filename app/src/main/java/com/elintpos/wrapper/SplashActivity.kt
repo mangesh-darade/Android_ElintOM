@@ -10,6 +10,7 @@ import android.widget.TextView
 import android.widget.VideoView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import com.elintpos.wrapper.utils.PreferencesManager
 
 @SuppressLint("CustomSplashScreen")
 class SplashActivity : ComponentActivity() {
@@ -17,11 +18,13 @@ class SplashActivity : ComponentActivity() {
     private lateinit var videoView: VideoView
     private lateinit var progressBar: ProgressBar
     private lateinit var skipButton: TextView
+    private lateinit var preferencesManager: PreferencesManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_splash)
 
+        preferencesManager = PreferencesManager(this)
         videoView = findViewById(R.id.splashVideoView)
         progressBar = findViewById(R.id.progressBar)
         skipButton = findViewById(R.id.skipButton)
@@ -59,16 +62,17 @@ class SplashActivity : ComponentActivity() {
     }
 
     private fun navigateToNextScreen() {
-        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        val isPrinterConfigured = prefs.getBoolean("printer_configured", false)
-
-        // Set QA domain
-        prefs.edit().putString("selected_domain", "https://1602clothingqa.elintpos.in/").apply()
-
-        val intent = if (!isPrinterConfigured) {
-            Intent(this, PrinterSetupActivity::class.java)
-        } else {
-            Intent(this, MainActivity::class.java)
+        // Do NOT overwrite selected_domain — URL comes from Superadmin pairing (merchant code).
+        val intent = when {
+            !preferencesManager.hasMerchantConnection() -> {
+                Intent(this, MerchantCodeSetupActivity::class.java)
+            }
+            !preferencesManager.isPrinterConfigured -> {
+                Intent(this, PrinterSetupActivity::class.java)
+            }
+            else -> {
+                Intent(this, MainActivity::class.java)
+            }
         }
         startActivity(intent)
         finish()
