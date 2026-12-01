@@ -200,7 +200,7 @@
                         android:layout_marginTop="6dp"
                         android:layout_marginBottom="8dp"
                         android:lineSpacingExtra="2dp"
-                        android:text="Use: http://10.0.2.2/elintom_superadmin/\n(not eliteform — folder name is elintom_superadmin)\nOr production: https://superadmin.elintom.us/"
+                        android:text="Production Superadmin (required):\nhttps://superadmin.elintom.us/"
                         android:textColor="#6B7280"
                         android:textSize="11sp" />
                 </LinearLayout>

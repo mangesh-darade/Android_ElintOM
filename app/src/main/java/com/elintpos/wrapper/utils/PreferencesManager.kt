@@ -122,13 +122,27 @@ class PreferencesManager(private val context: Context) {
             ?: com.elintpos.wrapper.config.AppConfig.Network.PAIRING_APP_TYPE
         set(value) = prefs.edit().putString(KEY_PAIRING_APP_TYPE, value).apply()
 
+    /**
+     * Superadmin host for pairing. Always prefers production
+     * https://superadmin.elintom.us/ — clears stale local WAMP overrides (10.0.2.2 / eliteform).
+     */
     fun resolvedPairingHostUrl(): String {
-        val saved = pairingHostUrl
-        return if (!saved.isNullOrBlank()) {
-            saved.trim().let { if (it.endsWith("/")) it else "$it/" }
-        } else {
-            com.elintpos.wrapper.config.AppConfig.Network.PAIRING_HOST_URL
+        val production = com.elintpos.wrapper.config.AppConfig.Network.PAIRING_HOST_URL
+        val saved = pairingHostUrl?.trim().orEmpty()
+        if (saved.isBlank()) {
+            return production
         }
+        val lower = saved.lowercase()
+        val isStaleLocal = lower.contains("10.0.2.2") ||
+            lower.contains("127.0.0.1") ||
+            lower.contains("localhost") ||
+            lower.contains("eliteform") ||
+            lower.contains("elintom_superadmin")
+        if (isStaleLocal) {
+            pairingHostUrl = production
+            return production
+        }
+        return if (saved.endsWith("/")) saved else "$saved/"
     }
 
     /**

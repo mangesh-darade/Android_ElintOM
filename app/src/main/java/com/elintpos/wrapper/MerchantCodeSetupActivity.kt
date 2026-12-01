@@ -85,7 +85,8 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         val savedApp = prefs.pairingAppType
         appTypeSpinner.setSelection(if (savedApp == "order_taking") 1 else 0)
 
-        pairingHostEditText.setText(normalizePairingHost(prefs.resolvedPairingHostUrl()))
+        // Always show production Superadmin (migrates old 10.0.2.2 prefs)
+        pairingHostEditText.setText(prefs.resolvedPairingHostUrl())
         prefs.androidCode?.let { merchantCodeEditText.setText(it.uppercase()) }
 
         connectButton.text = "CONNECT"
@@ -228,10 +229,10 @@ class MerchantCodeSetupActivity : ComponentActivity() {
                         msg.contains("timeout", ignoreCase = true)
                     if (looksLikeHost) {
                         openAdvanced()
-                        val tip = if (hostRaw.contains("10.0.2.2") || hostRaw.contains("192.168.")) {
-                            "$msg\nCheck WAMP is running and URL is:\nhttp://10.0.2.2/elintom_superadmin/"
+                        val tip = if (hostRaw.contains("superadmin.elintom.us", ignoreCase = true)) {
+                            "$msg\nCheck internet. Superadmin URL must be:\nhttps://superadmin.elintom.us/"
                         } else {
-                            msg
+                            "$msg\nUse production Superadmin:\nhttps://superadmin.elintom.us/"
                         }
                         pairingHostErrorText.text = tip
                         pairingHostErrorText.visibility = View.VISIBLE
@@ -269,13 +270,20 @@ class MerchantCodeSetupActivity : ComponentActivity() {
     }
 
     /**
-     * Common typo: eliteform_superadmin → elintom_superadmin (WAMP folder name).
+     * Normalize host; blank / local WAMP leftovers → production Superadmin.
      */
     private fun normalizePairingHost(raw: String): String {
         var h = raw.trim()
         if (h.isBlank()) return AppConfig.Network.PAIRING_HOST_URL
-        h = h.replace("eliteform_superadmin", "elintom_superadmin", ignoreCase = true)
-        h = h.replace("elintom-superadmin", "elintom_superadmin", ignoreCase = true)
+        val lower = h.lowercase()
+        if (lower.contains("10.0.2.2") ||
+            lower.contains("127.0.0.1") ||
+            lower.contains("localhost") ||
+            lower.contains("eliteform") ||
+            lower.contains("elintom_superadmin")
+        ) {
+            return AppConfig.Network.PAIRING_HOST_URL
+        }
         if (!h.endsWith("/")) h = "$h/"
         return h
     }
