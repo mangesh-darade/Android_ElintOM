@@ -297,8 +297,7 @@ class MerchantCodeSetupActivity : ComponentActivity() {
     }
 
     private fun navigateNext() {
-        // After Superadmin returns merchants.url → open POS login in WebView immediately.
-        // Printer setup stays available later from settings / PrinterSetup.
+        // After merchant code + Superadmin URL → POS login page
         val intent = Intent(this, MainActivity::class.java)
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         startActivity(intent)

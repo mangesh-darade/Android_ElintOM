@@ -62,11 +62,17 @@ class SplashActivity : ComponentActivity() {
     }
 
     private fun navigateToNextScreen() {
-        // Merchant code → Superadmin URL → MainActivity (POS login). Printer is optional later.
-        val intent = if (!preferencesManager.hasMerchantConnection()) {
-            Intent(this, MerchantCodeSetupActivity::class.java)
-        } else {
-            Intent(this, MainActivity::class.java)
+        // Boot order: Splash video → Printer → Merchant code → Login (MainActivity)
+        val intent = when {
+            !preferencesManager.isPrinterConfigured -> {
+                Intent(this, PrinterSetupActivity::class.java)
+            }
+            !preferencesManager.hasMerchantConnection() -> {
+                Intent(this, MerchantCodeSetupActivity::class.java)
+            }
+            else -> {
+                Intent(this, MainActivity::class.java)
+            }
         }
         startActivity(intent)
         finish()

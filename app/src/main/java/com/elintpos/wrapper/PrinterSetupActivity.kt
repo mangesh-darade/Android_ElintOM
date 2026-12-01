@@ -933,19 +933,26 @@ class PrinterSetupActivity : ComponentActivity() {
     }
 
     private fun navigateToMainActivity() {
+        // After printer: Merchant code (if needed) → then POS login
         try {
-            val intent = Intent(this, MainActivity::class.java)
-            // Add flags to ensure clean navigation
-            // FLAG_ACTIVITY_NEW_TASK: Start in new task  
-            // FLAG_ACTIVITY_CLEAR_TOP: Clear activities above MainActivity
+            val prefsMgr = PreferencesManager(this)
+            val intent = if (!prefsMgr.hasMerchantConnection()) {
+                Intent(this, MerchantCodeSetupActivity::class.java)
+            } else {
+                Intent(this, MainActivity::class.java)
+            }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             startActivity(intent)
             finish()
         } catch (e: Exception) {
-            android.util.Log.e("PrinterSetupActivity", "Error navigating to MainActivity", e)
-            // If navigation fails, try without flags as fallback
+            android.util.Log.e("PrinterSetupActivity", "Error navigating after printer setup", e)
             try {
-                val intent = Intent(this, MainActivity::class.java)
+                val prefsMgr = PreferencesManager(this)
+                val intent = if (!prefsMgr.hasMerchantConnection()) {
+                    Intent(this, MerchantCodeSetupActivity::class.java)
+                } else {
+                    Intent(this, MainActivity::class.java)
+                }
                 startActivity(intent)
                 finish()
             } catch (e2: Exception) {
