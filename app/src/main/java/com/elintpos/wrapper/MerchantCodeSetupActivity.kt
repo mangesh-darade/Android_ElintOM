@@ -70,7 +70,7 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         val savedApp = prefs.pairingAppType
         appTypeSpinner.setSelection(if (savedApp == "order_taking") 1 else 0)
 
-        pairingHostEditText.setText(prefs.getPairingHostUrl())
+        pairingHostEditText.setText(prefs.resolvedPairingHostUrl())
         prefs.androidCode?.let { merchantCodeEditText.setText(it) }
 
         if (isRepairMode && prefs.hasMerchantConnection()) {

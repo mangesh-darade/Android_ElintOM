@@ -113,8 +113,7 @@ object AppConfig {
 
         /** Default app type for this POS WebView wrapper */
         const val PAIRING_APP_TYPE = "attendance"
-        
- feature/android-code-login
+
         /** Merchant directory: resolves an Android code to the shop URL (POST attendance_api/setup) */
         const val SETUP_MASTER_URL = "https://superadmin.elintom.us/"
 
@@ -124,7 +123,6 @@ object AppConfig {
         
         /** Default base URL */
         val DEFAULT_BASE_URL = "https://$DEFAULT_DOMAIN/"
- main
     }
     
     /**

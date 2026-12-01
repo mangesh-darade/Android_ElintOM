@@ -62,16 +62,6 @@ class SplashActivity : ComponentActivity() {
     }
 
     private fun navigateToNextScreen() {
- feature/android-code-login
-        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        val isPrinterConfigured = prefs.getBoolean("printer_configured", false)
-
-
-        val intent = if (!isPrinterConfigured) {
-            Intent(this, PrinterSetupActivity::class.java)
-        } else {
-            Intent(this, MainActivity::class.java)
-
         // Do NOT overwrite selected_domain — URL comes from Superadmin pairing (merchant code).
         val intent = when {
             !preferencesManager.hasMerchantConnection() -> {
@@ -83,7 +73,6 @@ class SplashActivity : ComponentActivity() {
             else -> {
                 Intent(this, MainActivity::class.java)
             }
- main
         }
         startActivity(intent)
         finish()

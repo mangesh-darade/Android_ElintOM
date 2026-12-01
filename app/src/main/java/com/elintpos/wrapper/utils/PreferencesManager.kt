@@ -122,7 +122,7 @@ class PreferencesManager(private val context: Context) {
             ?: com.elintpos.wrapper.config.AppConfig.Network.PAIRING_APP_TYPE
         set(value) = prefs.edit().putString(KEY_PAIRING_APP_TYPE, value).apply()
 
-    fun getPairingHostUrl(): String {
+    fun resolvedPairingHostUrl(): String {
         val saved = pairingHostUrl
         return if (!saved.isNullOrBlank()) {
             saved.trim().let { if (it.endsWith("/")) it else "$it/" }
