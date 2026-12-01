@@ -309,7 +309,8 @@ class MainActivity : ComponentActivity() {
 		try {
 			val url = intent?.dataString ?: getBaseUrl()
 			if (url.isBlank()) {
-				startActivity(Intent(this, AndroidCodeActivity::class.java))
+				// Pair via Superadmin merchant code (AndroidCodeActivity not registered in manifest)
+				startActivity(Intent(this, MerchantCodeSetupActivity::class.java))
 				finish()
 				return
 			}

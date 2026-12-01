@@ -2,15 +2,16 @@ package com.elintpos.wrapper
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.InputFilter
 import android.view.View
 import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import com.google.android.material.button.MaterialButton
 import androidx.lifecycle.lifecycleScope
 import com.elintpos.wrapper.api.MerchantPairingApiService
 import com.elintpos.wrapper.config.AppConfig
@@ -21,6 +22,8 @@ import kotlinx.coroutines.launch
 /**
  * First-run (or re-pair) screen: enter Superadmin merchant Android code,
  * resolve merchants.url, save, then continue to printer setup / MainActivity.
+ *
+ * UI matches "Connect your shop" — Android code field forces ALL CAPS; CONNECT button all caps.
  */
 class MerchantCodeSetupActivity : ComponentActivity() {
 
@@ -36,14 +39,17 @@ class MerchantCodeSetupActivity : ComponentActivity() {
     private lateinit var pairingHostEditText: EditText
     private lateinit var pairingHostErrorText: TextView
     private lateinit var appTypeSpinner: Spinner
-    private lateinit var connectButton: Button
+    private lateinit var connectButton: MaterialButton
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
+    private lateinit var advancedToggle: TextView
+    private lateinit var advancedContainer: View
 
     private val appTypeLabels = listOf("Attendance / POS (android_code)", "Order Taking (order_taking_code)")
     private val appTypeValues = listOf("attendance", "order_taking")
 
     private var isRepairMode = false
+    private var advancedOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +67,14 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         connectButton = findViewById(R.id.connectButton)
         progressBar = findViewById(R.id.progressBar)
         statusText = findViewById(R.id.statusText)
+        advancedToggle = findViewById(R.id.advancedToggle)
+        advancedContainer = findViewById(R.id.advancedContainer)
+
+        // Force merchant / Android code to ALL CAPS while typing
+        merchantCodeEditText.filters = arrayOf(
+            InputFilter.AllCaps(),
+            InputFilter.LengthFilter(64)
+        )
 
         appTypeSpinner.adapter = ArrayAdapter(
             this,
@@ -71,13 +85,20 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         appTypeSpinner.setSelection(if (savedApp == "order_taking") 1 else 0)
 
         pairingHostEditText.setText(prefs.resolvedPairingHostUrl())
-        prefs.androidCode?.let { merchantCodeEditText.setText(it) }
+        prefs.androidCode?.let { merchantCodeEditText.setText(it.uppercase()) }
 
+        connectButton.text = "CONNECT"
         if (isRepairMode && prefs.hasMerchantConnection()) {
             statusText.text = "Current store: ${prefs.merchantName ?: prefs.merchantCode ?: prefs.selectedDomain}"
             statusText.setTextColor(0xFF1A5F66.toInt())
             statusText.visibility = View.VISIBLE
-            connectButton.text = "Reconnect Store"
+            connectButton.text = "RECONNECT"
+        }
+
+        advancedToggle.setOnClickListener {
+            advancedOpen = !advancedOpen
+            advancedContainer.visibility = if (advancedOpen) View.VISIBLE else View.GONE
+            advancedToggle.text = if (advancedOpen) "Hide advanced" else "Advanced"
         }
 
         merchantCodeEditText.addTextChangedListener(simpleWatcher {
@@ -99,26 +120,37 @@ class MerchantCodeSetupActivity : ComponentActivity() {
     }
 
     private fun connectStore() {
+        if (!connectButton.isEnabled) return
+
         merchantCodeErrorText.visibility = View.GONE
         pairingHostErrorText.visibility = View.GONE
+        statusText.visibility = View.GONE
+
+        // Block double-tap immediately
+        setLoading(true)
 
         if (!NetworkUtils.isInternetAvailable(this)) {
-            // VALIDATED can fail on local LAN without upstream internet — still allow WiFi/LAN
             if (!NetworkUtils.isWifiConnected(this) && !NetworkUtils.isMobileDataConnected(this)) {
-                showError("No network connection. Connect to Wi‑Fi or mobile data.")
+                setLoading(false)
+                showStatusError("No network connection. Connect to Wi‑Fi or mobile data.")
                 return
             }
         }
 
-        val code = merchantCodeEditText.text.toString().trim()
+        val code = merchantCodeEditText.text.toString().trim().uppercase()
+        merchantCodeEditText.setText(code)
+        merchantCodeEditText.setSelection(code.length)
+
         if (code.length < 3) {
-            merchantCodeErrorText.text = "Merchant code is required"
+            setLoading(false)
+            merchantCodeErrorText.text = "Android code is required"
             merchantCodeErrorText.visibility = View.VISIBLE
             merchantCodeEditText.requestFocus()
             return
         }
-        if (!code.matches(Regex("^[A-Za-z0-9_-]{3,64}$"))) {
-            merchantCodeErrorText.text = "Invalid merchant code format"
+        if (!code.matches(Regex("^[A-Z0-9_-]{3,64}$"))) {
+            setLoading(false)
+            merchantCodeErrorText.text = "Invalid Android code format"
             merchantCodeErrorText.visibility = View.VISIBLE
             merchantCodeEditText.requestFocus()
             return
@@ -129,6 +161,12 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         }
         val host = MerchantPairingApiService.validatePairingHost(hostRaw)
         if (host == null) {
+            setLoading(false)
+            if (!advancedOpen) {
+                advancedOpen = true
+                advancedContainer.visibility = View.VISIBLE
+                advancedToggle.text = "Hide advanced"
+            }
             pairingHostErrorText.text = "Invalid Superadmin URL. Use http:// or https://"
             pairingHostErrorText.visibility = View.VISIBLE
             pairingHostEditText.requestFocus()
@@ -137,15 +175,12 @@ class MerchantCodeSetupActivity : ComponentActivity() {
 
         val appType = appTypeValues.getOrElse(appTypeSpinner.selectedItemPosition) { "attendance" }
 
-        prefs.pairingHostUrl = host
-        prefs.pairingAppType = appType
-
-        setLoading(true)
-        statusText.visibility = View.GONE
-
         lifecycleScope.launch {
             when (val result = pairingApi.resolveMerchantUrl(code, appType, host)) {
                 is MerchantPairingApiService.PairingResult.Success -> {
+                    // Persist host/app/code only after successful pairing
+                    prefs.pairingHostUrl = host
+                    prefs.pairingAppType = appType
                     prefs.saveMerchantPairing(
                         storeUrl = result.info.url,
                         androidCodeValue = code,
@@ -166,15 +201,33 @@ class MerchantCodeSetupActivity : ComponentActivity() {
                 }
                 is MerchantPairingApiService.PairingResult.Error -> {
                     setLoading(false)
-                    showError(result.message)
+                    val msg = result.message
+                    val looksLikeHost = msg.contains("Superadmin", ignoreCase = true) ||
+                        msg.contains("pairing server", ignoreCase = true) ||
+                        msg.contains("WAMP", ignoreCase = true) ||
+                        msg.contains("Cannot connect", ignoreCase = true) ||
+                        msg.contains("Cannot reach", ignoreCase = true) ||
+                        msg.contains("timeout", ignoreCase = true)
+                    if (looksLikeHost) {
+                        if (!advancedOpen) {
+                            advancedOpen = true
+                            advancedContainer.visibility = View.VISIBLE
+                            advancedToggle.text = "Hide advanced"
+                        }
+                        pairingHostErrorText.text = msg
+                        pairingHostErrorText.visibility = View.VISIBLE
+                        showStatusError(msg)
+                    } else {
+                        merchantCodeErrorText.text = msg
+                        merchantCodeErrorText.visibility = View.VISIBLE
+                        showStatusError(msg)
+                    }
                 }
             }
         }
     }
 
-    private fun showError(message: String) {
-        merchantCodeErrorText.text = message
-        merchantCodeErrorText.visibility = View.VISIBLE
+    private fun showStatusError(message: String) {
         statusText.text = message
         statusText.setTextColor(0xFFA94442.toInt())
         statusText.visibility = View.VISIBLE

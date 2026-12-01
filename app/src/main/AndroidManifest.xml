@@ -66,8 +66,14 @@
         </activity>
 
 		<activity
-
 			android:name=".MerchantCodeSetupActivity"
+			android:exported="false"
+			android:theme="@style/Theme.ElintPOS"
+			android:screenOrientation="portrait" />
+
+		<!-- Legacy programmatic UI; keep registered so old intents do not crash -->
+		<activity
+			android:name=".AndroidCodeActivity"
 			android:exported="false"
 			android:theme="@style/Theme.ElintPOS"
 			android:screenOrientation="portrait" />
