@@ -85,7 +85,7 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         val savedApp = prefs.pairingAppType
         appTypeSpinner.setSelection(if (savedApp == "order_taking") 1 else 0)
 
-        pairingHostEditText.setText(prefs.resolvedPairingHostUrl())
+        pairingHostEditText.setText(normalizePairingHost(prefs.resolvedPairingHostUrl()))
         prefs.androidCode?.let { merchantCodeEditText.setText(it.uppercase()) }
 
         connectButton.text = "CONNECT"
@@ -97,9 +97,14 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         }
 
         advancedToggle.setOnClickListener {
-            advancedOpen = !advancedOpen
-            advancedContainer.visibility = if (advancedOpen) View.VISIBLE else View.GONE
-            advancedToggle.text = if (advancedOpen) "Hide advanced" else "Advanced"
+            if (advancedOpen) {
+                advancedOpen = false
+                advancedContainer.visibility = View.GONE
+                advancedToggle.text = "Advanced"
+            } else {
+                pairingHostEditText.setText(normalizePairingHost(pairingHostEditText.text.toString()))
+                openAdvanced()
+            }
         }
 
         merchantCodeEditText.addTextChangedListener(simpleWatcher {
@@ -168,17 +173,16 @@ class MerchantCodeSetupActivity : ComponentActivity() {
             return
         }
 
-        val hostRaw = pairingHostEditText.text.toString().trim().ifBlank {
-            AppConfig.Network.PAIRING_HOST_URL
-        }
+        val hostRaw = normalizePairingHost(
+            pairingHostEditText.text.toString().trim().ifBlank {
+                AppConfig.Network.PAIRING_HOST_URL
+            }
+        )
+        pairingHostEditText.setText(hostRaw)
         val host = MerchantPairingApiService.validatePairingHost(hostRaw)
         if (host == null) {
             setLoading(false)
-            if (!advancedOpen) {
-                advancedOpen = true
-                advancedContainer.visibility = View.VISIBLE
-                advancedToggle.text = "Hide advanced"
-            }
+            openAdvanced()
             pairingHostErrorText.text = "Invalid Superadmin URL. Use http:// or https://"
             pairingHostErrorText.visibility = View.VISIBLE
             pairingHostEditText.requestFocus()
@@ -221,13 +225,15 @@ class MerchantCodeSetupActivity : ComponentActivity() {
                         msg.contains("Cannot reach", ignoreCase = true) ||
                         msg.contains("timeout", ignoreCase = true)
                     if (looksLikeHost) {
-                        if (!advancedOpen) {
-                            advancedOpen = true
-                            advancedContainer.visibility = View.VISIBLE
-                            advancedToggle.text = "Hide advanced"
+                        openAdvanced()
+                        val tip = if (hostRaw.contains("10.0.2.2") || hostRaw.contains("192.168.")) {
+                            "$msg\nCheck WAMP is running and URL is:\nhttp://10.0.2.2/elintom_superadmin/"
+                        } else {
+                            msg
                         }
-                        pairingHostErrorText.text = msg
+                        pairingHostErrorText.text = tip
                         pairingHostErrorText.visibility = View.VISIBLE
+                        // Don't also put long host errors under Android code field
                         showStatusError(msg)
                     } else {
                         merchantCodeErrorText.text = msg
@@ -243,6 +249,33 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         statusText.text = message
         statusText.setTextColor(0xFFA94442.toInt())
         statusText.visibility = View.VISIBLE
+    }
+
+    private fun openAdvanced() {
+        if (!advancedOpen) {
+            advancedOpen = true
+            advancedContainer.visibility = View.VISIBLE
+            advancedToggle.text = "Hide advanced"
+        }
+        advancedContainer.post {
+            var p: View? = advancedContainer
+            while (p != null && p !is android.widget.ScrollView) {
+                p = p.parent as? View
+            }
+            (p as? android.widget.ScrollView)?.fullScroll(View.FOCUS_DOWN)
+        }
+    }
+
+    /**
+     * Common typo: eliteform_superadmin → elintom_superadmin (WAMP folder name).
+     */
+    private fun normalizePairingHost(raw: String): String {
+        var h = raw.trim()
+        if (h.isBlank()) return AppConfig.Network.PAIRING_HOST_URL
+        h = h.replace("eliteform_superadmin", "elintom_superadmin", ignoreCase = true)
+        h = h.replace("elintom-superadmin", "elintom_superadmin", ignoreCase = true)
+        if (!h.endsWith("/")) h = "$h/"
+        return h
     }
 
     private fun setLoading(loading: Boolean) {
