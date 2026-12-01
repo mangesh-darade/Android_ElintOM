@@ -441,6 +441,17 @@
                         app:cornerRadius="12dp"
                         app:strokeColor="@color/setup_accent" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/changeStoreButton"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="4dp"
+                        android:text="Change store (merchant code)"
+                        android:textAllCaps="false"
+                        android:textColor="@color/setup_accent"
+                        android:textSize="14sp" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

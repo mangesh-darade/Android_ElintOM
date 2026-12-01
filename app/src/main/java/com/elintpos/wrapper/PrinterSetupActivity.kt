@@ -59,7 +59,8 @@ class PrinterSetupActivity : ComponentActivity() {
     private lateinit var continueButton: Button
     private lateinit var skipButton: Button
     private lateinit var testPrintButton: Button
-    private lateinit var changeStoreButton: Button
+    /** Optional — present in phone + w720dp layouts; null-safe if a layout omits it */
+    private var changeStoreButton: Button? = null
     private lateinit var refreshButton: Button
     private lateinit var statusText: TextView
     // Advanced Options Checkboxes
@@ -594,7 +595,7 @@ class PrinterSetupActivity : ComponentActivity() {
             discoverPrinters()
         }
 
-        changeStoreButton.setOnClickListener {
+        changeStoreButton?.setOnClickListener {
             val intent = Intent(this, MerchantCodeSetupActivity::class.java)
             intent.putExtra(MerchantCodeSetupActivity.EXTRA_REPAIR, true)
             startActivity(intent)
