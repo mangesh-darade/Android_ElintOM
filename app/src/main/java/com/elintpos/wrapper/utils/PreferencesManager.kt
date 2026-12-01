@@ -132,17 +132,18 @@ class PreferencesManager(private val context: Context) {
     }
 
     /**
-     * Persist Superadmin pairing success: store URL used by WebView + codes.
+     * Persist Superadmin pairing success in one atomic edit (host + store URL + codes).
      */
     fun saveMerchantPairing(
         storeUrl: String,
         androidCodeValue: String,
         merchantCodeValue: String,
         merchantNameValue: String,
-        appType: String = com.elintpos.wrapper.config.AppConfig.Network.PAIRING_APP_TYPE
+        appType: String = com.elintpos.wrapper.config.AppConfig.Network.PAIRING_APP_TYPE,
+        pairingHost: String? = null
     ) {
         val url = storeUrl.trim().let { if (it.endsWith("/")) it else "$it/" }
-        prefs.edit()
+        val editor = prefs.edit()
             .putString(KEY_SELECTED_DOMAIN, url)
             .putString(KEY_SELECTED_DOMAIN_NAME, merchantNameValue)
             .putString(KEY_APP_URL, url)
@@ -152,7 +153,11 @@ class PreferencesManager(private val context: Context) {
             .putString(KEY_PAIRING_APP_TYPE, appType)
             .putBoolean(KEY_MERCHANT_PAIRED, true)
             .putBoolean(KEY_SETUP_COMPLETED, true)
-            .apply()
+        if (!pairingHost.isNullOrBlank()) {
+            val host = pairingHost.trim().let { if (it.endsWith("/")) it else "$it/" }
+            editor.putString(KEY_PAIRING_HOST_URL, host)
+        }
+        editor.apply()
     }
 
     /**

@@ -146,12 +146,15 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         // Block double-tap immediately
         setLoading(true)
 
-        if (!NetworkUtils.isInternetAvailable(this)) {
-            if (!NetworkUtils.isWifiConnected(this) && !NetworkUtils.isMobileDataConnected(this)) {
-                setLoading(false)
-                showStatusError("No network connection. Connect to Wi‑Fi or mobile data.")
-                return
-            }
+        // Allow Wi‑Fi / mobile / ethernet / any active network (local WAMP may lack "validated" internet)
+        if (!NetworkUtils.isInternetAvailable(this) &&
+            !NetworkUtils.isWifiConnected(this) &&
+            !NetworkUtils.isMobileDataConnected(this) &&
+            !NetworkUtils.hasActiveNetwork(this)
+        ) {
+            setLoading(false)
+            showStatusError("No network connection. Connect to Wi‑Fi, ethernet, or mobile data.")
+            return
         }
 
         val code = merchantCodeEditText.text.toString().trim().uppercase()
@@ -194,15 +197,14 @@ class MerchantCodeSetupActivity : ComponentActivity() {
         lifecycleScope.launch {
             when (val result = pairingApi.resolveMerchantUrl(code, appType, host)) {
                 is MerchantPairingApiService.PairingResult.Success -> {
-                    // Persist host/app/code only after successful pairing
-                    prefs.pairingHostUrl = host
-                    prefs.pairingAppType = appType
+                    // One atomic prefs write after successful pairing
                     prefs.saveMerchantPairing(
                         storeUrl = result.info.url,
                         androidCodeValue = code,
                         merchantCodeValue = result.info.code,
                         merchantNameValue = result.info.name,
-                        appType = result.info.app
+                        appType = result.info.app,
+                        pairingHost = host
                     )
                     setLoading(false)
                     statusText.text = "Connected: ${result.info.name.ifBlank { result.info.code }}"
