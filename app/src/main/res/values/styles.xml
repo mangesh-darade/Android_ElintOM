@@ -6,4 +6,12 @@
 		<item name="android:forceDarkAllowed">false</item>
 		<item name="android:screenOrientation">landscape</item>
 	</style>
+
+	<!-- Connect / setup forms: portrait, no forced landscape stretch -->
+	<style name="Theme.ElintPOS.Portrait" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+		<item name="android:windowFullscreen">true</item>
+		<item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+		<item name="android:forceDarkAllowed">false</item>
+		<item name="android:screenOrientation">portrait</item>
+	</style>
 </resources>
