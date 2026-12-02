@@ -533,6 +533,30 @@ class MainActivity : ComponentActivity() {
 		}
 	}
 
+	// Session cookies (no expiry) are dropped when the app process dies, so the
+	// user had to login again. Re-save them with a 30 day expiry and write to disk.
+	private fun keepLoginCookies(url: String?) {
+		try {
+			if (url == null || !url.startsWith("http")) return
+			if (url.contains("logout") || url.contains("login")) return
+			val cookieManager = CookieManager.getInstance()
+			val cookieHeader = cookieManager.getCookie(url)
+			if (!cookieHeader.isNullOrBlank()) {
+				val secure = if (url.startsWith("https")) "; Secure" else ""
+				for (pair in cookieHeader.split(";")) {
+					val cookie = pair.trim()
+					val cookie_name = cookie.substringBefore("=").lowercase()
+					if (cookie.contains("=") && (cookie_name == "sess" || cookie_name == "ci_session" ||cookie_name == "phpsessid")) {
+						cookieManager.setCookie(url, "$cookie; Max-Age=2592000; Path=/$secure")
+					}
+				}
+			}
+			cookieManager.flush()
+		} catch (e: Exception) {
+			Log.e(TAG, "Error saving login cookies", e)
+		}
+	}
+
 	@SuppressLint("SetJavaScriptEnabled")
 	private fun configureWebView(view: WebView) {
 		try {
@@ -590,8 +614,9 @@ class MainActivity : ComponentActivity() {
 				// One install is enough. Repeating it on the POS screen forces extra
 				// JavaScript work while the page is trying to paint.
 				view?.evaluateJavascript(PRINT_OVERRIDE_SCRIPT, null)
+				keepLoginCookies(url)
 			}
-			
+
 			@Suppress("DEPRECATION")
 			override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
 				Log.e(TAG, "WebView error: Code=$errorCode, Description=$description, URL=$failingUrl")
@@ -1089,6 +1114,7 @@ class MainActivity : ComponentActivity() {
 		try {
 			if (::webView.isInitialized) {
 				webView.onPause()
+				CookieManager.getInstance().flush()
 			}
 		} catch (e: Exception) {
 			Log.e(TAG, "Error in onPause", e)
