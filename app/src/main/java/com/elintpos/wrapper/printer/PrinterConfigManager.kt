@@ -284,8 +284,9 @@ class PrinterConfigManager(private val context: Context) {
         
         var needsSave = false
         defaultConfigs.forEach { (key, config) ->
+            val typeHasDefault = profiles.values.any { it.type == config.type && it.isDefault }
             if (!profiles.containsKey(key)) {
-                profiles[key] = config.copy(isDefault = true)
+                profiles[key] = config.copy(isDefault = !typeHasDefault)
                 needsSave = true
             }
         }
@@ -328,6 +329,11 @@ class PrinterConfigManager(private val context: Context) {
      */
     fun saveProfile(config: PrinterConfig): Boolean {
         return try {
+            if (config.isDefault) {
+                // Only one default per type, else the old empty default_bt (no MAC) wins
+                profiles.values.filter { it.type == config.type && it.id != config.id && it.isDefault }
+                    .forEach { profiles[it.id] = it.copy(isDefault = false) }
+            }
             profiles[config.id] = config.copy(lastUsed = System.currentTimeMillis())
             saveProfiles()
             true
