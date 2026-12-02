@@ -221,7 +221,14 @@ class UnifiedPrinterHandler(private val context: Context) {
                     }
                     
                     if (!usbManager.hasPermission(device)) {
-                        return PrintResult(false, "USB permission not granted for device: ${device.deviceName}")
+                        val permissionIntent = android.app.PendingIntent.getBroadcast(
+                            context,
+                            0,
+                            android.content.Intent("com.elintpos.wrapper.USB_PERMISSION").setPackage(context.packageName),
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
+                        )
+                        usbManager.requestPermission(device, permissionIntent)
+                        return PrintResult(false, "USB permission requested. Tap Allow on the popup, then press Retry.")
                     }
                     
                     usbPrinter = UsbEscPosPrinter(context)
